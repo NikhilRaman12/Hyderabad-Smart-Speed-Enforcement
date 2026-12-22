@@ -1,9 +1,10 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
+  type Auth,
   type User,
 } from 'firebase/auth';
 import {
@@ -20,8 +21,8 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type Firestore,
 } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
 import type {
   AdjudicationResult,
   AuditLogAction,
@@ -31,16 +32,59 @@ import type {
   ViolationStatus,
 } from '../types';
 
-const app = initializeApp(firebaseConfig);
-export const db = initializeFirestore(
-  app,
-  {
-    experimentalForceLongPolling: true,
-    ignoreUndefinedProperties: true,
-  },
-  firebaseConfig.firestoreDatabaseId
+interface FirebaseClientConfig {
+  projectId?: string;
+  appId?: string;
+  apiKey?: string;
+  authDomain?: string;
+  firestoreDatabaseId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+}
+
+const localConfigModules = import.meta.glob<{ default: FirebaseClientConfig }>(
+  '../../firebase-applet-config.json',
+  { eager: true }
 );
-export const auth = getAuth(app);
+const localConfig = Object.values(localConfigModules)[0]?.default;
+
+const firebaseConfig: FirebaseClientConfig = {
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || localConfig?.projectId || '',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || localConfig?.appId || '',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || localConfig?.apiKey || '',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || localConfig?.authDomain || '',
+  firestoreDatabaseId:
+    import.meta.env.VITE_FIREBASE_DATABASE_ID || localConfig?.firestoreDatabaseId || '',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || localConfig?.storageBucket || '',
+  messagingSenderId:
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || localConfig?.messagingSenderId || '',
+};
+
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey &&
+    firebaseConfig.projectId &&
+    firebaseConfig.firestoreDatabaseId
+);
+
+let appInstance: FirebaseApp | null = null;
+let dbInstance: Firestore | null = null;
+let authInstance: Auth | null = null;
+
+if (isFirebaseConfigured) {
+  appInstance = initializeApp(firebaseConfig);
+  dbInstance = initializeFirestore(
+    appInstance,
+    {
+      experimentalForceLongPolling: true,
+      ignoreUndefinedProperties: true,
+    },
+    firebaseConfig.firestoreDatabaseId
+  );
+  authInstance = getAuth(appInstance);
+}
+
+export const db = dbInstance as Firestore;
+export const auth = authInstance as Auth;
 const googleProvider = new GoogleAuthProvider();
 
 export enum OperationType {
@@ -77,13 +121,13 @@ export function handleFirestoreError(
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: authInstance?.currentUser?.uid,
+      email: authInstance?.currentUser?.email,
+      emailVerified: authInstance?.currentUser?.emailVerified,
+      isAnonymous: authInstance?.currentUser?.isAnonymous,
+      tenantId: authInstance?.currentUser?.tenantId,
       providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
+        authInstance?.currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) || [],
@@ -96,11 +140,12 @@ export function handleFirestoreError(
 }
 
 export async function testConnection(): Promise<boolean> {
+  if (!isFirebaseConfigured || !dbInstance) return false;
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return false;
   }
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDocFromServer(doc(dbInstance, 'test', 'connection'));
     return true;
   } catch (error) {
     const code = (error as { code?: string })?.code;
@@ -110,7 +155,7 @@ export async function testConnection(): Promise<boolean> {
     }
     try {
       await new Promise((resolve) => setTimeout(resolve, 1200));
-      await getDocFromServer(doc(db, 'test', 'connection'));
+      await getDocFromServer(doc(dbInstance, 'test', 'connection'));
       return true;
     } catch (retryError) {
       const retryCode = (retryError as { code?: string })?.code;
@@ -127,13 +172,19 @@ export async function testConnection(): Promise<boolean> {
 }
 
 export async function signInWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
+  if (!isFirebaseConfigured || !authInstance) {
+    throw new Error(
+      'Firebase cloud sync is not configured in this environment. Set VITE_FIREBASE_* variables or add firebase-applet-config.json.'
+    );
+  }
+  const result = await signInWithPopup(authInstance, googleProvider);
   await upsertUserProfile(result.user);
   return result.user;
 }
 
 export async function signOutUser(): Promise<void> {
-  await signOut(auth);
+  if (!authInstance) return;
+  await signOut(authInstance);
 }
 
 export async function computeEvidenceHash(v: ViolationEvent): Promise<string> {

@@ -28,6 +28,7 @@ import {
 import {
   auth,
   createCloudCase,
+  isFirebaseConfigured,
   loadUserWorkspace,
   saveCloudAdjudication,
   saveCloudCorridorGrace,
@@ -127,6 +128,10 @@ export default function App() {
 
   // Startup Firestore connectivity probe + Auth subscription
   useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      setAuthReady(true);
+      return;
+    }
     testConnection();
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
