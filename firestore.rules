@@ -1,0 +1,221 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || data[field] == null || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCase(data, userId, caseId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'plateNumber', 'vehicleClass', 'corridorId', 'corridorName',
+          'gantryCode', 'zone', 'rawSpeedKmh', 'sensorToleranceKmh', 'speedLimitKmh',
+          'plateClarityPercent', 'priorOffenses12m', 'isExemptCandidate', 'status',
+          'fineAmountInr', 'mvActSection', 'evidenceImage', 'evidenceHash', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'challanNumber', 'plateNumber', 'plateState', 'vehicleClass',
+          'vehicleDescription', 'corridorId', 'corridorName', 'gantryCode', 'zone',
+          'detectedAt', 'rawSpeedKmh', 'sensorToleranceKmh', 'speedLimitKmh',
+          'pointToPointAvgKmh', 'distanceMeters', 'weatherCondition', 'lightingCondition',
+          'plateClarityPercent', 'priorOffenses12m', 'isExemptCandidate', 'status',
+          'fineAmountInr', 'mvActSection', 'evidenceImage', 'evidenceHash', 'laneNumber',
+          'ownerCategory', 'districtRto', 'officerNote', 'adjudication', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == caseId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && isOptionalString(data, 'challanNumber', 64)
+        && data.plateNumber is string && data.plateNumber.size() >= 3 && data.plateNumber.size() <= 24
+        && isOptionalString(data, 'plateState', 48)
+        && data.vehicleClass in [
+          'LMV (Private Car)', 'Two-Wheeler', 'Commercial SUV / Cab',
+          'Heavy Goods Vehicle', 'Auto-Rickshaw', 'Emergency / Exempt'
+        ]
+        && isOptionalString(data, 'vehicleDescription', 160)
+        && data.corridorId is string && isValidId(data.corridorId) && data.corridorId.size() <= 64
+        && data.corridorName is string && data.corridorName.size() <= 160
+        && data.gantryCode is string && data.gantryCode.size() <= 48
+        && data.zone in ['Central Zone', 'West Zone (IT Corridor)', 'East Zone']
+        && isOptionalString(data, 'detectedAt', 64)
+        && data.rawSpeedKmh is number && data.rawSpeedKmh >= 0 && data.rawSpeedKmh <= 350
+        && data.sensorToleranceKmh is number && data.sensorToleranceKmh >= 0 && data.sensorToleranceKmh <= 25
+        && data.speedLimitKmh is number && data.speedLimitKmh >= 10 && data.speedLimitKmh <= 200
+        && isOptionalNumber(data, 'pointToPointAvgKmh', 0, 350)
+        && isOptionalNumber(data, 'distanceMeters', 0, 50000)
+        && isOptionalString(data, 'weatherCondition', 80)
+        && isOptionalString(data, 'lightingCondition', 80)
+        && data.plateClarityPercent is number && data.plateClarityPercent >= 0 && data.plateClarityPercent <= 100
+        && data.priorOffenses12m is number && data.priorOffenses12m >= 0 && data.priorOffenses12m <= 100
+        && data.isExemptCandidate is bool
+        && data.status in ['Pending Review', 'Challan Issued', 'Hold — Verify Plate', 'Dismissed']
+        && data.fineAmountInr is number && data.fineAmountInr >= 0 && data.fineAmountInr <= 100000
+        && data.mvActSection is string && data.mvActSection.size() <= 96
+        && data.evidenceImage is string && data.evidenceImage.size() <= 256
+        && data.evidenceHash is string && data.evidenceHash.size() <= 128
+        && isOptionalNumber(data, 'laneNumber', 1, 12)
+        && (!('ownerCategory' in data) || data.ownerCategory in ['Individual', 'Fleet / Commercial', 'Public Service / Exempt', 'Unknown'])
+        && isOptionalString(data, 'districtRto', 64)
+        && isOptionalString(data, 'officerNote', 1000)
+        && (!('adjudication' in data) || data.adjudication == null || (data.adjudication is map && data.adjudication.size() <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, userId, logId) {
+      return data.keys().hasAll(['id', 'ownerId', 'actorId', 'actorName', 'action', 'summary', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'actorId', 'actorName', 'caseId', 'plateNumber',
+          'action', 'summary', 'evidenceHash', 'fineAmountInr', 'createdAt'
+        ])
+        && data.id is string && data.id == logId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.actorId is string && data.actorId == request.auth.uid
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && isOptionalString(data, 'caseId', 64)
+        && isOptionalString(data, 'plateNumber', 32)
+        && data.action in [
+          'Pilot Seeded', 'Capture Added', 'Agent Review Run',
+          'Challan Issued', 'Hold — Verify Plate', 'Dismissed', 'Grace Margin Updated'
+        ]
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && isOptionalString(data, 'evidenceHash', 128)
+        && isOptionalNumber(data, 'fineAmountInr', 0, 100000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCorridorSetting(data, userId, corridorId) {
+      return data.keys().hasAll(['corridorId', 'ownerId', 'graceMarginKmh', 'updatedAt'])
+        && data.keys().hasOnly(['corridorId', 'ownerId', 'graceMarginKmh', 'updatedAt'])
+        && data.corridorId is string && data.corridorId == corridorId && isValidId(data.corridorId)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.graceMarginKmh is number && data.graceMarginKmh >= 0 && data.graceMarginKmh <= 15
+        && data.updatedAt is timestamp;
+    }
+
+    // Isolated user profile (contains PII email; owner-only access)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+
+      // Speed capture cases scoped to owner
+      match /cases/{caseId} {
+        allow get: if isValidId(userId) && isValidId(caseId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(caseId)
+          && isVerifiedOwner(userId)
+          && isValidCase(incoming(), userId, caseId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(caseId)
+          && isVerifiedOwner(userId)
+          && isValidCase(incoming(), userId, caseId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (existing().status in ['Pending Review', 'Hold — Verify Plate']
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'adjudication', 'fineAmountInr', 'mvActSection', 'updatedAt'
+              ])) ||
+            (existing().status in ['Pending Review', 'Hold — Verify Plate']
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'challanNumber', 'officerNote', 'fineAmountInr', 'mvActSection', 'updatedAt'
+              ])) ||
+            (existing().status in ['Challan Issued', 'Dismissed']
+              && incoming().diff(existing()).affectedKeys().hasOnly(['officerNote', 'updatedAt']))
+          );
+        allow delete: if false;
+      }
+
+      // Per-corridor grace margin overrides
+      match /corridors/{corridorId} {
+        allow get: if isValidId(userId) && isValidId(corridorId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(corridorId)
+          && isVerifiedOwner(userId)
+          && isValidCorridorSetting(incoming(), userId, corridorId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(corridorId)
+          && isVerifiedOwner(userId)
+          && isValidCorridorSetting(incoming(), userId, corridorId)
+          && incoming().corridorId == existing().corridorId
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['graceMarginKmh', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Append-only immutable audit trail
+      match /auditLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(logId)
+          && isVerifiedOwner(userId)
+          && isValidAuditLog(incoming(), userId, logId)
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

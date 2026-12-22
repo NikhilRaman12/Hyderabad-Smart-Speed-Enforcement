@@ -1,0 +1,322 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated pilot reviewer profile storing isolated user identity metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "ViolationCase": {
+      "title": "ViolationCase",
+      "description": "Speed enforcement capture and multi-agent adjudication record owned by a pilot reviewer workspace.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "challanNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "plateNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24
+        },
+        "plateState": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "vehicleClass": {
+          "type": "string",
+          "enum": [
+            "LMV (Private Car)",
+            "Two-Wheeler",
+            "Commercial SUV / Cab",
+            "Heavy Goods Vehicle",
+            "Auto-Rickshaw",
+            "Emergency / Exempt"
+          ]
+        },
+        "vehicleDescription": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "corridorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "corridorName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "gantryCode": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "zone": {
+          "type": "string",
+          "enum": ["Central Zone", "West Zone (IT Corridor)", "East Zone"]
+        },
+        "detectedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "rawSpeedKmh": {
+          "type": "number"
+        },
+        "sensorToleranceKmh": {
+          "type": "number"
+        },
+        "speedLimitKmh": {
+          "type": "number"
+        },
+        "distanceMeters": {
+          "type": "number"
+        },
+        "plateClarityPercent": {
+          "type": "number"
+        },
+        "priorOffenses12m": {
+          "type": "number"
+        },
+        "isExemptCandidate": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Pending Review",
+            "Challan Issued",
+            "Hold — Verify Plate",
+            "Dismissed"
+          ]
+        },
+        "fineAmountInr": {
+          "type": "number"
+        },
+        "mvActSection": {
+          "type": "string",
+          "maxLength": 96
+        },
+        "evidenceImage": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "evidenceHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "laneNumber": {
+          "type": "number"
+        },
+        "ownerCategory": {
+          "type": "string",
+          "enum": [
+            "Individual",
+            "Fleet / Commercial",
+            "Public Service / Exempt",
+            "Unknown"
+          ]
+        },
+        "districtRto": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "officerNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "plateNumber",
+        "vehicleClass",
+        "corridorId",
+        "corridorName",
+        "gantryCode",
+        "zone",
+        "rawSpeedKmh",
+        "sensorToleranceKmh",
+        "speedLimitKmh",
+        "plateClarityPercent",
+        "priorOffenses12m",
+        "isExemptCandidate",
+        "status",
+        "fineAmountInr",
+        "mvActSection",
+        "evidenceImage",
+        "evidenceHash",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only immutable audit entry documenting every capture, AI adjudication, status change, and threshold adjustment.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "caseId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "plateNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "Pilot Seeded",
+            "Capture Added",
+            "Agent Review Run",
+            "Challan Issued",
+            "Hold — Verify Plate",
+            "Dismissed",
+            "Grace Margin Updated"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "evidenceHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "fineAmountInr": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "actorId",
+        "actorName",
+        "action",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "CorridorSetting": {
+      "title": "CorridorSetting",
+      "description": "User-scoped Hyderabad corridor speed threshold and grace margin configuration.",
+      "type": "object",
+      "properties": {
+        "corridorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "graceMarginKmh": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["corridorId", "ownerId", "graceMarginKmh", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated reviewer account profile (contains PII email; readable/writable only by owner)."
+    },
+    "/users/{userId}/cases/{caseId}": {
+      "schema": { "$ref": "#/entities/ViolationCase" },
+      "description": "Persistent speed capture cases owned by the authenticated reviewer workspace."
+    },
+    "/users/{userId}/corridors/{corridorId}": {
+      "schema": { "$ref": "#/entities/CorridorSetting" },
+      "description": "Per-corridor grace margin overrides saved by the authenticated reviewer."
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only immutable audit logs recording every adjudication and status decision."
+    }
+  }
+}
